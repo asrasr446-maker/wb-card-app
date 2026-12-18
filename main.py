@@ -166,7 +166,7 @@ async def api_generate(request: Request):
         "response_format": "b64_json"
     }
     async with httpx.AsyncClient(timeout=90.0) as client:
-        resp = await client.post("https://gptunnel.ru", json=payload, headers=headers)
+        resp = await client.post("https://gptunnel.ru/v1/images/generations", json=payload, headers=headers)
         if resp.status_code != 200:
             logging.error(f"GPTunnel error: {resp.text}")
             raise HTTPException(status_code=500, detail="Ошибка генерации нейросети. Попробуйте позже.")
@@ -193,7 +193,7 @@ async def api_create_payment(request: Request):
     }
     async with httpx.AsyncClient(timeout=30.0) as client:
         resp = await client.post(
-            "https://yookassa.ru",
+            "https://api.yookassa.ru/v3/payments",
             json=payment_payload,
             auth=(YOOKASSA_SHOP_ID, YOOKASSA_SECRET_KEY),
             headers={"Idempotence-Key": idempotence_key}
