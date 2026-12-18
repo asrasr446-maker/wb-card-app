@@ -13,8 +13,7 @@ from contextlib import asynccontextmanager
 import httpx
 import aiosqlite
 from PIL import Image
-from rembg import remove
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
+from rembg import remove, new_session
 from fastapi.middleware.cors import CORSMiddleware
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
@@ -135,7 +134,10 @@ async def api_remove_bg(initData: str = Form(...), file: UploadFile = File(...))
     image_bytes = await file.read()
     input_image = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
     input_image.thumbnail((1200, 1200))
-    output_image = remove(input_image)
+    session = new_session("u2netp")
+    output_image = remove(input_image, session=session)
+
+
     buf = io.BytesIO()
     output_image.save(buf, format="PNG")
     b64_img = base64.b64encode(buf.getvalue()).decode("utf-8")
