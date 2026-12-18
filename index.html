@@ -165,6 +165,18 @@
     document.getElementById("bgPrompt").value = text;
   }
 
+    function previewPhoto() {
+    const file = document.getElementById("photoInput").files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      prodImg = new Image();
+      prodImg.onload = () => drawCanvas();
+      prodImg.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function removeBg() {
     const fileInput = document.getElementById("photoInput");
     if (!fileInput.files.length) return tg.showAlert("Сначала выберите фото товара!");
