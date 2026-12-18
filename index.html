@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AI Карточки для WB и Ozon</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #121212);
+      --sec-bg: var(--tg-theme-secondary-bg-color, #1e1e1e);
+      --text: var(--tg-theme-text-color, #ffffff);
+      --hint: var(--tg-theme-hint-color, #999999);
+      --btn: var(--tg-theme-button-color, #7c3aed);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 12px; padding-bottom: 40px; }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--sec-bg); padding: 12px 16px; border-radius: 14px; margin-bottom: 14px;
+    }
+    .balance { font-size: 16px; font-weight: 700; }
+    .btn {
+      background: var(--btn); color: var(--btn-text); border: none; padding: 10px 16px;
+      border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%;
+    }
+    .btn-sm { width: auto; padding: 8px 12px; font-size: 13px; }
+    .btn-sec { background: #333; color: #fff; margin-top: 8px; }
+    .card { background: var(--sec-bg); padding: 14px; border-radius: 14px; margin-bottom: 14px; }
+    .step-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: #a78bfa; }
+    input[type="text"], select {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #444;
+      background: var(--bg); color: var(--text); margin-bottom: 10px; font-size: 14px;
+    }
+    .presets { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+    .preset-chip {
+      background: #2d2d2d; color: #fff; border: 1px solid #444; padding: 6px 10px;
+      border-radius: 20px; font-size: 12px; white-space: nowrap; cursor: pointer;
+    }
+    .canvas-wrap {
+      width: 100%; max-width: 360px; margin: 0 auto 12px auto;
+      border-radius: 12px; overflow: hidden; border: 2px solid #333; touch-action: none;
+    }
+    canvas { width: 100%; height: auto; display: block; background: #222; }
+    .row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+      align-items: center; justify-content: center; padding: 16px; z-index: 99;
+    }
+    .modal-content { background: var(--sec-bg); padding: 20px; border-radius: 16px; width: 100%; max-width: 380px; }
+    .tariff {
+      border: 1px solid #444; padding: 12px; border-radius: 12px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .loader { display: none; text-align: center; padding: 10px; color: #a78bfa; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="balance">💎 Баланс: <span id="credits">...</span></div>
+  <button class="btn btn-sm" onclick="openPayModal()">+ Пополнить</button>
+</div>
+
+<div id="loader" class="loader">⏳ Нейросеть работает, подождите 10-20 сек...</div>
+
+<div class="card">
+  <div class="step-title">1. Фото товара</div>
+  <input type="file" id="photoInput" accept="image/*" style="margin-bottom:10px; width:100%;">
+  <button class="btn" onclick="removeBg()">✂️ Удалить фон (Бесплатно)</button>
+</div>
+
+<div class="card">
+  <div class="step-title">2. Генерация фона (1 кредит)</div>
+  <div class="presets">
+    <div class="preset-chip" onclick="setPrompt('Белый мраморный подиум, мягкий студийный свет, минимализм')">🏛 Мрамор</div>
+    <div class="preset-chip" onclick="setPrompt('Деревянный стол, солнечные лучи, зеленые листья на заднем плане')">🌿 Эко и дерево</div>
+    <div class="preset-chip" onclick="setPrompt('Темный подиум с неоновой фиолетовой подсветкой, премиум стиль')">🔮 Неон</div>
+    <div class="preset-chip" onclick="setPrompt('Нежный пастельный фон, шелковая ткань, эстетика')">🌸 Нежность</div>
+  </div>
+  <input type="text" id="bgPrompt" placeholder="Опишите желаемый фон...">
+  <button class="btn" onclick="generateBg()">✨ Сгенерировать фон (1 💎)</button>
+</div>
+
+<div class="card">
+  <div class="step-title">3. Редактор карточки (900×1200)</div>
+  <p style="font-size:12px; color:var(--hint); margin-bottom:8px;">Двигайте товар пальцем по экрану. Меняйте размер ползунком:</p>
+  <input type="range" id="scaleSlider" min="0.2" max="2.0" step="0.05" value="0.8" style="width:100%; margin-bottom:10px;" oninput="drawCanvas()">
+  <div class="canvas-wrap">
+    <canvas id="cardCanvas" width="900" height="1200"></canvas>
+  </div>
+  <input type="text" id="cardTitle" placeholder="Заголовок (например: УМНЫЕ ЧАСЫ PRO)" oninput="drawCanvas()">
+  <input type="text" id="cardSub" placeholder="Подзаголовок (например: Заряд до 14 дней)" oninput="drawCanvas()">
+  <div class="row">
+    <select id="textColor" onchange="drawCanvas()">
+      <option value="#ffffff">Белый текст</option>
+      <option value="#111111">Черный текст</option>
+      <option value="#facc15">Желтый текст</option>
+    </select>
+    <select id="activeBadge" onchange="drawCanvas()">
+      <option value="">Без плашки</option>
+      <option value="ХИТ ПРОДАЖ">🔥 ХИТ ПРОДАЖ</option>
+      <option value="100% КАЧЕСТВО">✅ 100% КАЧЕСТВО</option>
+      <option value="НОВИНКА">⚡ НОВИНКА</option>
+      <option value="СКИДКА -50%">💥 СКИДКА -50%</option>
+    </select>
+  </div>
+  <button class="btn" style="background:#10b981;" onclick="downloadCard()">💾 Скачать карточку (PNG)</button>
+</div>
+
+<div id="payModal" class="modal">
+  <div class="modal-content">
+    <h3 style="margin-bottom:12px;">Пополнение баланса</h3>
+    <div class="tariff">
+      <div><b>Старт</b><br><small>15 кредитов</small></div>
+      <button class="btn btn-sm" onclick="buyTariff('start')">290 ₽</button>
+    </div>
+    <div class="tariff">
+      <div><b>Селлер</b><br><small>50 кредитов</small></div>
+      <button class="btn btn-sm" onclick="buyTariff('seller')">690 ₽</button>
+    </div>
+    <div class="tariff">
+      <div><b>Бизнес</b><br><small>150 кредитов</small></div>
+      <button class="btn btn-sm" onclick="buyTariff('business')">1 490 ₽</button>
+    </div>
+    <button class="btn btn-sec" onclick="closePayModal()">Закрыть</button>
+  </div>
+</div>
+
+<script>
+  const API_URL = "https://amvera.io";
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+  const initData = tg.initData || "";
+  const canvas = document.getElementById("cardCanvas");
+  const ctx = canvas.getContext("2d");
+  let bgImg = null;
+  let prodImg = null;
+  let prodX = 450;
+  let prodY = 650;
+  let isDragging = false;
+
+  async function initUser() {
+    try {
+      const res = await fetch(`${API_URL}/api/user`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initData })
+      });
+      const data = await res.json();
+      if (data.credits !== undefined) {
+        document.getElementById("credits").innerText = data.credits;
+      }
+    } catch (e) { console.error(e); }
+    drawCanvas();
+  }
+
+  function setLoader(show) {
+    document.getElementById("loader").style.display = show ? "block" : "none";
+  }
+
+  function setPrompt(text) {
+    document.getElementById("bgPrompt").value = text;
+  }
+
+  async function removeBg() {
+    const fileInput = document.getElementById("photoInput");
+    if (!fileInput.files.length) return tg.showAlert("Сначала выберите фото товара!");
+    setLoader(true);
+    const formData = new FormData();
+    formData.append("initData", initData);
+    formData.append("file", fileInput.files[0]);
+    try {
+      const res = await fetch(`${API_URL}/api/remove-bg`, { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Ошибка удаления фона");
+      prodImg = new Image();
+      prodImg.onload = () => drawCanvas();
+      prodImg.src = data.image;
+    } catch (e) { tg.showAlert(e.message); } finally { setLoader(false); }
+  }
+
+  async function generateBg() {
+    const prompt = document.getElementById("bgPrompt").value.trim();
+    if (!prompt) return tg.showAlert("Введите описание фона или выберите пресет!");
+    setLoader(true);
+    try {
+      const res = await fetch(`${API_URL}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initData, prompt })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Ошибка генерации");
+      document.getElementById("credits").innerText = data.credits;
+      bgImg = new Image();
+      bgImg.onload = () => drawCanvas();
+      bgImg.src = data.image;
+    } catch (e) { tg.showAlert(e.message); } finally { setLoader(false); }
+  }
+
+  function drawCanvas() {
+    ctx.fillStyle = "#2a2a2a";
+    ctx.fillRect(0, 0, 900, 1200);
+    if (bgImg) { ctx.drawImage(bgImg, 0, 0, 900, 1200); }
+    if (prodImg) {
+      const scale = parseFloat(document.getElementById("scaleSlider").value);
+      const w = prodImg.width * scale;
+      const h = prodImg.height * scale;
+      ctx.drawImage(prodImg, prodX - w / 2, prodY - h / 2, w, h);
+    }
+    const badge = document.getElementById("activeBadge").value;
+    if (badge) {
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.roundRect(50, 50, 360, 75, 20);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 34px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(badge, 230, 99);
+    }
+    const color = document.getElementById("textColor").value;
+    const title = document.getElementById("cardTitle").value;
+    const sub = document.getElementById("cardSub").value;
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = 12;
