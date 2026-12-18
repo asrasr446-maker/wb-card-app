@@ -134,7 +134,7 @@ async def api_remove_bg(initData: str = Form(...), file: UploadFile = File(...))
     image_bytes = await file.read()
     input_image = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
     input_image.thumbnail((1200, 1200))
-    session = new_session("u2netp")
+    session = new_session("isnet-general-use")
     output_image = remove(input_image, session=session)
 
 
