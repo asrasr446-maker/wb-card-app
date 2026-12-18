@@ -228,3 +228,72 @@
     ctx.textAlign = "center";
     ctx.shadowColor = "rgba(0,0,0,0.6)";
     ctx.shadowBlur = 12;
+    if (title) {
+      ctx.font = "900 64px sans-serif";
+      ctx.fillText(title, 450, 1050, 820);
+    }
+    if (sub) {
+      ctx.font = "600 40px sans-serif";
+      ctx.fillText(sub, 450, 1120, 820);
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  function getTouchPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    return {
+      x: (touch.clientX - rect.left) * (900 / rect.width),
+      y: (touch.clientY - rect.top) * (1200 / rect.height)
+    };
+  }
+
+  canvas.addEventListener("touchstart", (e) => {
+    isDragging = true;
+    const pos = getTouchPos(e);
+    prodX = pos.x;
+    prodY = pos.y;
+    drawCanvas();
+  });
+
+  canvas.addEventListener("touchmove", (e) => {
+    if (!isDragging) return;
+    e.preventDefault();
+    const pos = getTouchPos(e);
+    prodX = pos.x;
+    prodY = pos.y;
+    drawCanvas();
+  }, { passive: false });
+
+  canvas.addEventListener("touchend", () => { isDragging = false; });
+
+  function downloadCard() {
+    const link = document.createElement("a");
+    link.download = "marketplace-card.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+    tg.showAlert("Карточка сохранена!");
+  }
+
+  function openPayModal() { document.getElementById("payModal").style.display = "flex"; }
+  function closePayModal() { document.getElementById("payModal").style.display = "none"; }
+
+  async function buyTariff(tariff) {
+    setLoader(true);
+    closePayModal();
+    try {
+      const res = await fetch(`${API_URL}/api/create-payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initData, tariff })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Ошибка оплаты");
+      tg.openLink(data.confirmation_url);
+    } catch (e) { tg.showAlert(e.message); } finally { setLoader(false); }
+  }
+
+  initUser();
+</script>
+</body>
+</html>
